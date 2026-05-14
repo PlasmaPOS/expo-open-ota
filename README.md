@@ -35,12 +35,15 @@
 | **Prometheus metrics** | Production observability out of the box |
 | **No database required** | Zero external dependencies beyond your storage provider |
 | **Helm chart** | Ready for Kubernetes deployments |
+| **Static channel routing** | Optional self-owned channel→branch mappings without requiring Expo app state on the server |
 
 ## Quick Start
 
 [![Deploy on Railway](https://railway.com/button.svg)](https://railway.com/deploy/MGW3k1?referralCode=OEHlEK&utm_medium=integration&utm_source=template&utm_campaign=generic)
 
 And follow the [Quick Start guide](https://axelmarciano.github.io/expo-open-ota/docs/getting-started/quick-start) to get up and running in minutes.
+
+If you want to move OTA fully in-house, the server also supports a static channel mapping mode driven by `CHANNEL_BRANCH_MAPPINGS_JSON`. In that mode, the server no longer requires `EXPO_APP_ID`, and it can validate publish requests with `EXPO_OWNER_USERNAME` instead of a server-side Expo access token.
 
 ## Storage Options
 

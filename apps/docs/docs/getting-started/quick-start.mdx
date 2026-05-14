@@ -52,6 +52,28 @@ docker run --rm -it \
   ghcr.io/axelmarciano/expo-open-ota:latest
 ```
 
+If you want the server to own channel routing instead of querying Expo for channel→branch mappings, switch to static mode:
+
+```bash
+docker run --rm -it \
+  -p 3000:3000 \
+  -e BASE_URL=http://localhost:3000 \
+  -e CHANNEL_MAPPING_MODE=static \
+  -e CHANNEL_BRANCH_MAPPINGS_JSON='[{"channelName":"production","branchName":"production"}]' \
+  -e EXPO_OWNER_USERNAME=your-expo-username \
+  -e JWT_SECRET=$(openssl rand -base64 32) \
+  -e STORAGE_MODE=local \
+  -e KEYS_STORAGE_TYPE=local \
+  -e PUBLIC_LOCAL_EXPO_KEY_PATH=/keys/public-key.pem \
+  -e PRIVATE_LOCAL_EXPO_KEY_PATH=/keys/private-key.pem \
+  -e CACHE_MODE=local \
+  -e USE_DASHBOARD=true \
+  -e ADMIN_PASSWORD=admin \
+  -v $(pwd)/certs:/keys:ro \
+  -v ./updates:/updates \
+  ghcr.io/axelmarciano/expo-open-ota:latest
+```
+
 The server is now running on `http://localhost:3000`. You can verify with:
 
 ```bash
@@ -74,7 +96,7 @@ After running `eoas init`, you need to create a **new build** of your app for th
 
 ## 5. Create a release channel
 
-Your app uses a **release channel** to know which branch to pull updates from. The server queries Expo for this channel→branch mapping when your app checks for updates.
+Your app uses a **release channel** to know which branch to pull updates from. In the default `expo` mode, the server queries Expo for this channel→branch mapping when your app checks for updates.
 
 Go to your [Expo dashboard](https://expo.dev), navigate to your project under **Over-the-air-updates → Channels**, and create a channel (e.g. `production`) pointing to the branch you'll publish to (e.g. `production`).
 
@@ -82,6 +104,8 @@ Go to your [Expo dashboard](https://expo.dev), navigate to your project under **
 Branches are created automatically when you publish. Channels must be created manually on [expo.dev](https://expo.dev).
 If you have the EAS CLI installed, you can also run `eas channel:create production`.
 :::
+
+If you are using `CHANNEL_MAPPING_MODE=static`, skip this step. The server will use `CHANNEL_BRANCH_MAPPINGS_JSON` as the source of truth instead of Expo's channel state.
 
 ## 6. Publish your first update
 

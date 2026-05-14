@@ -54,6 +54,8 @@ type UpdateDetails struct {
 
 type SettingsEnv struct {
 	BASE_URL                               string `json:"BASE_URL"`
+	CHANNEL_MAPPING_MODE                   string `json:"CHANNEL_MAPPING_MODE"`
+	EXPO_OWNER_USERNAME                    string `json:"EXPO_OWNER_USERNAME"`
 	EXPO_APP_ID                            string `json:"EXPO_APP_ID"`
 	EXPO_ACCESS_TOKEN                      string `json:"EXPO_ACCESS_TOKEN"`
 	CACHE_MODE                             string `json:"CACHE_MODE"`
@@ -97,6 +99,8 @@ func GetSettingsHandler(w http.ResponseWriter, r *http.Request) {
 	w.WriteHeader(http.StatusOK)
 	json.NewEncoder(w).Encode(SettingsEnv{
 		BASE_URL:                               config.GetEnv("BASE_URL"),
+		CHANNEL_MAPPING_MODE:                   config.GetEnv("CHANNEL_MAPPING_MODE"),
+		EXPO_OWNER_USERNAME:                    config.GetEnv("EXPO_OWNER_USERNAME"),
 		EXPO_APP_ID:                            config.GetEnv("EXPO_APP_ID"),
 		EXPO_ACCESS_TOKEN:                      maskSecret(config.GetEnv("EXPO_ACCESS_TOKEN")),
 		CACHE_MODE:                             config.GetEnv("CACHE_MODE"),

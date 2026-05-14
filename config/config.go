@@ -1,6 +1,7 @@
 package config
 
 import (
+	"encoding/json"
 	"expo-open-ota/internal/helpers"
 	"flag"
 	"log"
@@ -11,6 +12,34 @@ import (
 
 func validateStorageMode(storageMode string) bool {
 	return storageMode == "local" || storageMode == "s3" || storageMode == "gcs"
+}
+
+func validateChannelMappingMode(channelMappingMode string) bool {
+	return channelMappingMode == "expo" || channelMappingMode == "static"
+}
+
+type staticChannelBranchMapping struct {
+	ChannelName string `json:"channelName"`
+	BranchName  string `json:"branchName"`
+}
+
+func validateStaticChannelBranchMappings(raw string) bool {
+	var mappings []staticChannelBranchMapping
+	if err := json.Unmarshal([]byte(raw), &mappings); err != nil {
+		log.Printf("CHANNEL_BRANCH_MAPPINGS_JSON invalid JSON: %v", err)
+		return false
+	}
+	if len(mappings) == 0 {
+		log.Printf("CHANNEL_BRANCH_MAPPINGS_JSON must contain at least one mapping")
+		return false
+	}
+	for _, mapping := range mappings {
+		if mapping.ChannelName == "" || mapping.BranchName == "" {
+			log.Printf("CHANNEL_BRANCH_MAPPINGS_JSON contains an empty channelName or branchName")
+			return false
+		}
+	}
+	return true
 }
 
 func GetPort() string {
@@ -65,7 +94,6 @@ func resolveDefaultBaseUrl() string {
 	return "http://localhost:" + port
 }
 
-
 func LoadConfig() {
 	err := godotenv.Load()
 	if err != nil {
@@ -83,12 +111,22 @@ func LoadConfig() {
 	if !validateBaseUrl(baseUrl) {
 		log.Fatalf("Invalid BASE_URL: %s", baseUrl)
 	}
-	expoToken := GetEnv("EXPO_ACCESS_TOKEN")
-	if expoToken == "" {
-		log.Fatalf("EXPO_ACCESS_TOKEN not set")
+	channelMappingMode := GetEnv("CHANNEL_MAPPING_MODE")
+	if !validateChannelMappingMode(channelMappingMode) {
+		log.Fatalf("Invalid CHANNEL_MAPPING_MODE: %s", channelMappingMode)
 	}
+	if channelMappingMode == "static" {
+		if !validateStaticChannelBranchMappings(GetEnv("CHANNEL_BRANCH_MAPPINGS_JSON")) {
+			log.Fatalf("Invalid CHANNEL_BRANCH_MAPPINGS_JSON")
+		}
+	}
+	expoToken := GetEnv("EXPO_ACCESS_TOKEN")
 	expoAppId := GetEnv("EXPO_APP_ID")
-	if expoAppId == "" {
+	expoOwnerUsername := GetEnv("EXPO_OWNER_USERNAME")
+	if expoToken == "" && expoOwnerUsername == "" {
+		log.Fatalf("Either EXPO_ACCESS_TOKEN or EXPO_OWNER_USERNAME must be set")
+	}
+	if channelMappingMode == "expo" && expoAppId == "" {
 		log.Fatalf("EXPO_APP_ID not set")
 	}
 	jwtSecret := GetEnv("JWT_SECRET")
@@ -98,17 +136,19 @@ func LoadConfig() {
 }
 
 var DefaultEnvValues = map[string]string{
-	"LOCAL_BUCKET_BASE_PATH":      "./updates",
-	"STORAGE_MODE":                "local",
-	"BASE_URL":                    resolveDefaultBaseUrl(),
-	"PUBLIC_LOCAL_EXPO_KEY_PATH":  "./keyStore/public-key.pem",
-	"PRIVATE_LOCAL_EXPO_KEY_PATH": "./keyStore/private-key.pem",
-	"KEYS_STORAGE_TYPE":           "local",
-	"JWT_SECRET":                  "",
-	"AWS_REGION":                  "eu-west-3",
-	"AWS_BASE_ENDPOINT":           "",
+	"LOCAL_BUCKET_BASE_PATH":       "./updates",
+	"STORAGE_MODE":                 "local",
+	"BASE_URL":                     resolveDefaultBaseUrl(),
+	"CHANNEL_MAPPING_MODE":         "expo",
+	"CHANNEL_BRANCH_MAPPINGS_JSON": "",
+	"PUBLIC_LOCAL_EXPO_KEY_PATH":   "./keyStore/public-key.pem",
+	"PRIVATE_LOCAL_EXPO_KEY_PATH":  "./keyStore/private-key.pem",
+	"KEYS_STORAGE_TYPE":            "local",
+	"EXPO_OWNER_USERNAME":          "",
+	"JWT_SECRET":                   "",
+	"AWS_REGION":                   "eu-west-3",
+	"AWS_BASE_ENDPOINT":            "",
 }
-
 
 func GetEnv(key string) string {
 	value := os.Getenv(key)

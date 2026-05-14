@@ -4,7 +4,7 @@ sidebar_position: 1
 
 # Environment variables
 
-The **Expo Open OTA** server requires several environment variables to be set in order to function correctly. These variables are used to configure the server, interact with the Expo API, and manage the server's behavior.
+The **Expo Open OTA** server requires several environment variables to be set in order to function correctly. These variables are used to configure the server, interact with the Expo API when needed, and manage the server's behavior.
 You can set these variables in a `.env` file for local development or in your deployment environment.
 
 ## Supported Environment Variables
@@ -14,6 +14,8 @@ You can set these variables in a `.env` file for local development or in your de
 | Name | Required | Description | Example | Reference |
 | --- | --- | --- | --- | --- |
 | `BASE_URL` | ✅ | Root URL of your server | `https://ota.mysite.com` | [Ref](/docs/getting-started/prerequisites#base-url) |
+| `CHANNEL_MAPPING_MODE` | ✅ | `expo` or `static` | `static` | Self-hosted channel routing mode |
+| `CHANNEL_BRANCH_MAPPINGS_JSON` | ✅ if `CHANNEL_MAPPING_MODE = static` | JSON array of `{ channelName, branchName }` mappings | `[{"channelName":"production","branchName":"production"}]` | Self-hosted channel routing mode |
 
 ### 🔑 **Authentication & Security**
 | Name | Required | Description | Example | Reference |
@@ -23,8 +25,9 @@ You can set these variables in a `.env` file for local development or in your de
 ### 📱 **Expo Configuration**
 | Name | Required | Description | Example | Reference |
 | --- | --- | --- | --- | --- |
-| `EXPO_APP_ID` | ✅ | The ID of the Expo project | `Random string` | [Ref](/docs/getting-started/prerequisites#how-to-get-your-project-id) |
-| `EXPO_ACCESS_TOKEN` | ✅ | Expo access token | `Random string` | [Ref](/docs/getting-started/prerequisites#how-to-get-your-expo-token) |
+| `EXPO_APP_ID` | ✅ if `CHANNEL_MAPPING_MODE = expo` | The ID of the Expo project | `Random string` | [Ref](/docs/getting-started/prerequisites#how-to-get-your-project-id) |
+| `EXPO_ACCESS_TOKEN` | ✅ unless `EXPO_OWNER_USERNAME` is set | Expo access token | `Random string` | [Ref](/docs/getting-started/prerequisites#how-to-get-your-expo-token) |
+| `EXPO_OWNER_USERNAME` | ✅ unless `EXPO_ACCESS_TOKEN` is set | Trusted Expo username used to validate publish requests without a server-side Expo token | `vortex-mobile` | Self-hosted publish auth |
 
 ### ⚡ **Cache Configuration**
 | Name | Required | Description | Example | Reference |

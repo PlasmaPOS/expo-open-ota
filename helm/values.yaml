@@ -224,12 +224,21 @@ environment:
   - name: "BASE_URL"
     value: ""
     required: true
+  - name: "CHANNEL_MAPPING_MODE"
+    value: "expo"
+    required: true
+  - name: "CHANNEL_BRANCH_MAPPINGS_JSON"
+    value: ""
+    required: false
   - name: "EXPO_ACCESS_TOKEN"
     value: ""
-    required: true
+    required: false
   - name: "EXPO_APP_ID"
     value: ""
-    required: true
+    required: false
+  - name: "EXPO_OWNER_USERNAME"
+    value: ""
+    required: false
   - name: "JWT_SECRET"
     value: ""
     required: true

@@ -47,6 +47,27 @@ type BranchMapping struct {
 	} `json:"data"`
 }
 
+type StaticChannelBranchMapping struct {
+	ChannelName string `json:"channelName"`
+	BranchName  string `json:"branchName"`
+}
+
+func IsStaticChannelMappingMode() bool {
+	return config.GetEnv("CHANNEL_MAPPING_MODE") == "static"
+}
+
+func GetStaticChannelBranchMappings() ([]StaticChannelBranchMapping, error) {
+	raw := config.GetEnv("CHANNEL_BRANCH_MAPPINGS_JSON")
+	var mappings []StaticChannelBranchMapping
+	if raw == "" {
+		return nil, errors.New("CHANNEL_BRANCH_MAPPINGS_JSON not set")
+	}
+	if err := json.Unmarshal([]byte(raw), &mappings); err != nil {
+		return nil, err
+	}
+	return mappings, nil
+}
+
 func ValidateExpoAuth(expoAuth types.ExpoAuth) (*ExpoUserAccount, error) {
 	if expoAuth.Token == nil && expoAuth.SessionSecret == nil {
 		return nil, errors.New("no valid Expo auth provided")
@@ -124,6 +145,21 @@ func makeGraphQLRequest(ctx context.Context, query string, variables map[string]
 }
 
 func FetchExpoChannels() ([]ExpoChannel, error) {
+	if IsStaticChannelMappingMode() {
+		mappings, err := GetStaticChannelBranchMappings()
+		if err != nil {
+			return nil, err
+		}
+		channels := make([]ExpoChannel, 0, len(mappings))
+		for _, mapping := range mappings {
+			channels = append(channels, ExpoChannel{
+				Id:       mapping.ChannelName,
+				Name:     mapping.ChannelName,
+				BranchId: mapping.BranchName,
+			})
+		}
+		return channels, nil
+	}
 	query := `
 		query FetchAppChannel($appId: String!) {
 			app {
@@ -165,6 +201,9 @@ func FetchExpoChannels() ([]ExpoChannel, error) {
 }
 
 func UpdateChannelBranchMapping(channelName, branchId string) error {
+	if IsStaticChannelMappingMode() {
+		return errors.New("channel mapping updates are disabled in static channel mapping mode")
+	}
 	fmt.Println("Updating channel branch mapping for channel:", channelName, "to branch:", branchId)
 	query := `
 		mutation UpdateChannelBranchMapping($channelId: ID!, $branchMapping: String!) {
@@ -211,6 +250,22 @@ func UpdateChannelBranchMapping(channelName, branchId string) error {
 }
 
 func FetchExpoBranches() ([]string, error) {
+	if IsStaticChannelMappingMode() {
+		mappings, err := GetStaticChannelBranchMappings()
+		if err != nil {
+			return nil, err
+		}
+		branches := make([]string, 0, len(mappings))
+		seen := make(map[string]struct{}, len(mappings))
+		for _, mapping := range mappings {
+			if _, exists := seen[mapping.BranchName]; exists {
+				continue
+			}
+			seen[mapping.BranchName] = struct{}{}
+			branches = append(branches, mapping.BranchName)
+		}
+		return branches, nil
+	}
 	query := `
 		query FetchAppChannel($appId: String!) {
 			app {
@@ -314,8 +369,15 @@ func FetchExpoUserAccountInformations(expoAuth types.ExpoAuth) (*ExpoUserAccount
 }
 
 func FetchSelfExpoUsername() string {
+	configuredOwnerUsername := config.GetEnv("EXPO_OWNER_USERNAME")
+	if configuredOwnerUsername != "" {
+		return configuredOwnerUsername
+	}
 	cache := cache2.GetCache()
 	token := GetExpoAccessToken()
+	if token == "" {
+		return ""
+	}
 	cacheKey := fmt.Sprintf("selfExpoUsername:%s:%x", version.Version, sha256.Sum256([]byte(token)))
 	if cachedValue := cache.Get(cacheKey); cachedValue != "" {
 		return cachedValue
@@ -336,6 +398,21 @@ func ComputeChannelMappingCacheKey(channelName string) string {
 }
 
 func FetchExpoChannelMapping(channelName string) (*ExpoChannelMapping, error) {
+	if IsStaticChannelMappingMode() {
+		mappings, err := GetStaticChannelBranchMappings()
+		if err != nil {
+			return nil, err
+		}
+		for _, mapping := range mappings {
+			if mapping.ChannelName == channelName {
+				return &ExpoChannelMapping{
+					Id:         mapping.ChannelName,
+					BranchName: mapping.BranchName,
+				}, nil
+			}
+		}
+		return nil, nil
+	}
 	cache := cache2.GetCache()
 	cacheKey := ComputeChannelMappingCacheKey(channelName)
 	if cachedValue := cache.Get(cacheKey); cachedValue != "" {
@@ -439,6 +516,22 @@ func FetchExpoChannelMapping(channelName string) (*ExpoChannelMapping, error) {
 }
 
 func FetchExpoBranchesMapping() ([]ExpoBranchMapping, error) {
+	if IsStaticChannelMappingMode() {
+		mappings, err := GetStaticChannelBranchMappings()
+		if err != nil {
+			return nil, err
+		}
+		branchMappings := make([]ExpoBranchMapping, 0, len(mappings))
+		for _, mapping := range mappings {
+			channelName := mapping.ChannelName
+			branchMappings = append(branchMappings, ExpoBranchMapping{
+				BranchName:  mapping.BranchName,
+				BranchId:    mapping.BranchName,
+				ChannelName: &channelName,
+			})
+		}
+		return branchMappings, nil
+	}
 	query := `
 		query FetchAppChannel($appId: String!) {
 			app {
@@ -533,6 +626,9 @@ func FetchExpoBranchesMapping() ([]ExpoBranchMapping, error) {
 }
 
 func CreateBranch(branch string) error {
+	if IsStaticChannelMappingMode() {
+		return nil
+	}
 	query := `
 		mutation CreateUpdateBranchForAppMutation($appId: ID!, $name: String!) {
 		  updateBranch {
