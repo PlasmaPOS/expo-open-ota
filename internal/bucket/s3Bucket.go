@@ -344,23 +344,13 @@ func (b *S3Bucket) CreateUpdateFrom(previousUpdate *types.Update, newUpdateId st
 				sem <- struct{}{}
 				defer func() { <-sem }()
 
-				getObjOutput, err := s3Client.GetObject(context.TODO(), &s3.GetObjectInput{
-					Bucket: aws.String(b.BucketName),
-					Key:    aws.String(srcKey),
+				_, err := s3Client.CopyObject(context.TODO(), &s3.CopyObjectInput{
+					Bucket:     aws.String(b.BucketName),
+					Key:        aws.String(dstKey),
+					CopySource: aws.String(b.BucketName + "/" + srcKey),
 				})
 				if err != nil {
-					errChan <- fmt.Errorf("error getting object %s: %w", srcKey, err)
-					return
-				}
-				defer getObjOutput.Body.Close()
-
-				_, err = s3Client.PutObject(context.TODO(), &s3.PutObjectInput{
-					Bucket: aws.String(b.BucketName),
-					Key:    aws.String(dstKey),
-					Body:   getObjOutput.Body,
-				})
-				if err != nil {
-					errChan <- fmt.Errorf("error putting object %s: %w", dstKey, err)
+					errChan <- fmt.Errorf("error copying object %s to %s: %w", srcKey, dstKey, err)
 					return
 				}
 			}(srcKey, dstKey)
