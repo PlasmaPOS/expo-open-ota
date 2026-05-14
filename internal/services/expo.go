@@ -14,6 +14,7 @@ import (
 	"io"
 	"log"
 	"net/http"
+	"strings"
 )
 
 type ExpoUserAccount struct {
@@ -79,11 +80,30 @@ func ValidateExpoAuth(expoAuth types.ExpoAuth) (*ExpoUserAccount, error) {
 	if expoAccount == nil {
 		return nil, errors.New("no expo account found")
 	}
-	selfExpoUsername := FetchSelfExpoUsername()
-	if selfExpoUsername != expoAccount.Username {
+	if !IsAuthorizedExpoPublisher(expoAccount.Username) {
 		return nil, errors.New("expo account does not match self expo username")
 	}
 	return expoAccount, nil
+}
+
+func IsAuthorizedExpoPublisher(username string) bool {
+	authorized := make(map[string]struct{})
+
+	selfExpoUsername := FetchSelfExpoUsername()
+	if selfExpoUsername != "" {
+		authorized[selfExpoUsername] = struct{}{}
+	}
+
+	for _, candidate := range strings.Split(config.GetEnv("EXPO_ALLOWED_PUBLISHER_USERNAMES"), ",") {
+		trimmed := strings.TrimSpace(candidate)
+		if trimmed == "" {
+			continue
+		}
+		authorized[trimmed] = struct{}{}
+	}
+
+	_, ok := authorized[username]
+	return ok
 }
 
 func GetExpoAccessToken() string {
