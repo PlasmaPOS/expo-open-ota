@@ -555,8 +555,20 @@ func createUpdateMetadata(platform, commitHash string) (*strings.Reader, error) 
 	return strings.NewReader(string(jsonData)), nil
 }
 
+var updateTimestampMutex sync.Mutex
+var lastGeneratedUpdateTimestamp int64
+
 func GenerateUpdateTimestamp() int64 {
-	return time.Now().UnixNano() / int64(time.Millisecond)
+	updateTimestampMutex.Lock()
+	defer updateTimestampMutex.Unlock()
+
+	now := time.Now().UnixNano() / int64(time.Millisecond)
+	if now <= lastGeneratedUpdateTimestamp {
+		now = lastGeneratedUpdateTimestamp + 1
+	}
+
+	lastGeneratedUpdateTimestamp = now
+	return now
 }
 
 func ConvertUpdateTimestampToString(updateId int64) string {
