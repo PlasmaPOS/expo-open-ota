@@ -270,28 +270,26 @@ export default class Publish extends Command {
       runtimeVersion: string;
     }[] = [];
     try {
-      uploadUrls = await Promise.all(
-        runtimeVersions.map(async ({ runtimeVersion, platform }) => {
-          if (!runtimeVersion) {
-            throw new Error('Runtime version is not resolved');
-          }
-          return {
-            ...(await requestUploadUrls({
-              body: {
-                fileNames: files.map(file => file.path),
-              },
-              requestUploadUrl: `${serverUrl}/requestUploadUrl/${branch}`,
-              auth: credentials,
-              runtimeVersion,
-              platform,
-              commitHash,
-              message: resolvedMessage,
-            })),
+      for (const { runtimeVersion, platform } of runtimeVersions) {
+        if (!runtimeVersion) {
+          throw new Error('Runtime version is not resolved');
+        }
+        uploadUrls.push({
+          ...(await requestUploadUrls({
+            body: {
+              fileNames: files.map(file => file.path),
+            },
+            requestUploadUrl: `${serverUrl}/requestUploadUrl/${branch}`,
+            auth: credentials,
             runtimeVersion,
             platform,
-          };
-        })
-      );
+            commitHash,
+            message: resolvedMessage,
+          })),
+          runtimeVersion,
+          platform,
+        });
+      }
       const allItems = uploadUrls.flatMap(({ uploadRequests }) => uploadRequests);
       await Promise.all(
         allItems.map(async itm => {
